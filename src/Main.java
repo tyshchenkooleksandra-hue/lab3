@@ -1,11 +1,11 @@
-import ua.model.Course;
-import ua.model.Professor;
-import ua.model.Student;
-import ua.service.DataService;
+import ua.model.*;
+import ua.model.enums.Departments;
+import ua.model.enums.ExamType;
+import ua.repository.GenericRepository;
+import ua.repository.IdentityExtractor;
+import ua.util.ModelFactory;
 
-import java.io.FileNotFoundException;
-import java.io.IOException;
-import java.util.List;
+import java.util.Optional;
 import java.util.logging.ConsoleHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -25,64 +25,63 @@ public class Main {
     }
 
     public static void main(String[] args) {
-
-        System.out.println("Current Working Directory: " + System.getProperty("user.dir"));
-
         LOGGER.info("Application starting...");
 
-        DataService dataService = new DataService();
-        List<Professor> professors = null;
-        List<Student> students = null;
-        List<Course> courses = null;
+        GenericRepository<Student> studentRepo = new GenericRepository<>(BaseEntity::getId);
+        GenericRepository<Professor> profRepo = new GenericRepository<>(BaseEntity::getId);
+        GenericRepository<Course> courseRepo = new GenericRepository<>(BaseEntity::getId);
 
-        try {
-            professors = dataService.loadProfessors("professors.csv");
-            students = dataService.loadStudents("students.csv");
-            courses = dataService.loadCourses("courses.csv");
+        IdentityExtractor<Enrollment> enrollmentExtractor = e ->
+                e.getPerson().getId() + ":" + e.getCourse().getId();
+        GenericRepository<Enrollment> enrollmentRepo = new GenericRepository<>(enrollmentExtractor);
 
-            LOGGER.info("All data loaded successfully. Check WARNINGS for skipped lines.");
+        LOGGER.info("Repositories created.");
 
-            if (professors.isEmpty() || students.isEmpty() || courses.isEmpty()) {
-                LOGGER.severe("Not enough data to run simulation. Exiting.");
-                return;
-            }
+        Student s1 = ModelFactory.createStudent("Іван", "Петров");
+        Student s2 = ModelFactory.createStudent("Марія", "Сидорова");
+        Professor prof = ModelFactory.createProfessor("Олена", "Іванова", Departments.COMPUTER_SCIENCE);
+        Course oop = ModelFactory.createCourse("OOP in Java", 5, 30, ExamType.FINAL);
 
-            Professor prof = professors.get(0);
-            Student s1 = students.get(0);
-            Student s2 = students.get(1);
-            Course oop = courses.get(0);
-            Course db = courses.get(1);
+        studentRepo.add(s1);
+        studentRepo.add(s2);
+        profRepo.add(prof);
+        courseRepo.add(oop);
 
-            prof.addCourse(oop);
-            prof.addCourse(db);
+        System.out.println("\n--- All Students in Repo ---");
+        studentRepo.getAll().forEach(System.out::println);
 
-            try {
-                s1.enroll(oop);
-                s2.enroll(oop);
-                s1.enroll(db);
+        System.out.println("\n--- Finding Student by ID ---");
+        String idToFind = s1.getId();
+        LOGGER.info("Searching for student with ID: " + idToFind);
 
-                LOGGER.info("--- Attempting to enroll " + s1.getFirstName() + " in " + oop.getTitle() + " again... ---");
-                s1.enroll(oop);
-
-            } catch (IllegalStateException e) {
-                LOGGER.log(Level.SEVERE, "Logical Error caught: " + e.getMessage());
-            }
-
-            System.out.println("\n--- FINAL STATE ---");
-            System.out.println(prof);
-            System.out.println(oop);
-            System.out.println(db);
-            System.out.println(s1);
-            System.out.println(s2);
-
-        } catch (FileNotFoundException e) {
-            LOGGER.log(Level.SEVERE, "FATAL: Data file not found. " + e.getMessage(), e);
-        } catch (IOException e) {
-            LOGGER.log(Level.SEVERE, "FATAL: Failed to read data file. " + e.getMessage(), e);
-        } catch (Exception e) {
-            LOGGER.log(Level.SEVERE, "An unexpected application error occurred.", e);
-        } finally {
-            LOGGER.info("Application shutting down.");
+        Optional<Student> foundStudent = studentRepo.findByIdentity(idToFind);
+        if (foundStudent.isPresent()) {
+            System.out.println("Found: " + foundStudent.get());
+        } else {
+            System.out.println("Student not found.");
         }
+
+        studentRepo.findByIdentity("non-existent-id");
+
+        System.out.println("\n--- Attempting to add duplicate student ---");
+        boolean addResult = studentRepo.add(s1);
+        System.out.println("Result of adding duplicate: " + addResult);
+        System.out.println("Total students after attempt: " + studentRepo.getAll().size());
+
+        System.out.println("\n--- Working with Enrollments ---");
+        Enrollment en1 = s1.enroll(oop);
+        enrollmentRepo.add(en1);
+
+        Enrollment en2_duplicate = ModelFactory.createEnrollment(s1, oop);
+        boolean enrollResult = enrollmentRepo.add(en2_duplicate);
+
+        System.out.println("Result of adding duplicate enrollment: " + enrollResult);
+        System.out.println("Total enrollments: " + enrollmentRepo.getAll().size());
+
+        System.out.println("\n--- Deleting item ---");
+        studentRepo.delete(s1);
+        System.out.println("Total students after delete: " + studentRepo.getAll().size());
+
+        LOGGER.info("Application shutting down.");
     }
 }
