@@ -3,6 +3,7 @@ package ua.model;
 import ua.util.ValidationHelper;
 import ua.model.enums.Departments;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -10,6 +11,8 @@ public class Professor extends Person {
 
     private Departments department;
     private final List<Course> courses = new ArrayList<>();
+
+    public static final Comparator<Professor> BY_DEPARTMENT = Comparator.comparing(Professor::getDepartment);
 
     public Professor(String firstName, String lastName, Departments department) {
         super(firstName, lastName);

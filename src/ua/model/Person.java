@@ -2,11 +2,14 @@ package ua.model;
 
 import ua.util.ValidationHelper;
 
+import java.util.Comparator;
 import java.util.Objects;
 
-public abstract class Person extends BaseEntity {
+public abstract class Person extends BaseEntity implements Comparable<Person> {
     protected String firstName;
     protected String lastName;
+
+    public static final Comparator<Person> BY_FIRST_NAME = Comparator.comparing(Person::getFirstName);
 
     public Person(String firstName, String lastName) {
         super();
@@ -37,9 +40,7 @@ public abstract class Person extends BaseEntity {
 
     @Override
     public String toString() {
-        StringBuilder sb = new StringBuilder();
-        sb.append(firstName).append(' ').append(lastName);
-        return sb.toString();
+        return firstName + " " + lastName;
     }
 
     @Override
@@ -54,5 +55,14 @@ public abstract class Person extends BaseEntity {
     @Override
     public int hashCode() {
         return Objects.hash(firstName, lastName);
+    }
+
+    @Override
+    public int compareTo(Person other) {
+        int lastNameComp = this.lastName.compareTo(other.lastName);
+        if (lastNameComp != 0) {
+            return lastNameComp;
+        }
+        return this.firstName.compareTo(other.firstName);
     }
 }

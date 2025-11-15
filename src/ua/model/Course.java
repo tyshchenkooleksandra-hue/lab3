@@ -2,15 +2,19 @@ package ua.model;
 
 import ua.model.enums.ExamType;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-public class Course extends BaseEntity {
+public class Course extends BaseEntity implements Comparable<Course> {
     private String title;
     private int credits;
     private int duration;
     private ExamType examType;
     private Professor professor;
     private final List<Enrollment> enrollments = new ArrayList<>();
+
+    public static final Comparator<Course> BY_CREDITS = Comparator.comparingInt(Course::getCredits);
+    public static final Comparator<Course> BY_DURATION = Comparator.comparingInt(Course::getDuration);
 
     public Course(String title, int credits, int duration, ExamType examType) {
         super();
@@ -61,6 +65,19 @@ public class Course extends BaseEntity {
 
     public String getTitle() {
         return title;
+    }
+
+    public int getCredits() {
+        return credits;
+    }
+
+    public int getDuration() {
+        return duration;
+    }
+
+    @Override
+    public int compareTo(Course other) {
+        return this.title.compareTo(other.title);
     }
 
     @Override

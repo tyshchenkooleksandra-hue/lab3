@@ -1,11 +1,9 @@
 import ua.model.*;
-import ua.model.enums.Departments;
 import ua.model.enums.ExamType;
-import ua.repository.GenericRepository;
-import ua.repository.IdentityExtractor;
+import ua.repository.CourseRepository;
+import ua.repository.StudentRepository;
 import ua.util.ModelFactory;
 
-import java.util.Optional;
 import java.util.logging.ConsoleHandler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -27,60 +25,52 @@ public class Main {
     public static void main(String[] args) {
         LOGGER.info("Application starting...");
 
-        GenericRepository<Student> studentRepo = new GenericRepository<>(BaseEntity::getId);
-        GenericRepository<Professor> profRepo = new GenericRepository<>(BaseEntity::getId);
-        GenericRepository<Course> courseRepo = new GenericRepository<>(BaseEntity::getId);
-
-        IdentityExtractor<Enrollment> enrollmentExtractor = e ->
-                e.getPerson().getId() + ":" + e.getCourse().getId();
-        GenericRepository<Enrollment> enrollmentRepo = new GenericRepository<>(enrollmentExtractor);
+        StudentRepository studentRepo = new StudentRepository();
+        CourseRepository courseRepo = new CourseRepository();
 
         LOGGER.info("Repositories created.");
 
         Student s1 = ModelFactory.createStudent("Іван", "Петров");
         Student s2 = ModelFactory.createStudent("Марія", "Сидорова");
-        Professor prof = ModelFactory.createProfessor("Олена", "Іванова", Departments.COMPUTER_SCIENCE);
-        Course oop = ModelFactory.createCourse("OOP in Java", 5, 30, ExamType.FINAL);
+        Student s3 = ModelFactory.createStudent("Андрій", "Петров");
+        Student s4 = ModelFactory.createStudent("Віталій", "Абраменко");
+
+        Course c1 = ModelFactory.createCourse("Databases", 4, 30, ExamType.FINAL);
+        Course c2 = ModelFactory.createCourse("OOP in Java", 5, 40, ExamType.FINAL);
+        Course c3 = ModelFactory.createCourse("Algorithms", 5, 35, ExamType.MIDTERM);
 
         studentRepo.add(s1);
         studentRepo.add(s2);
-        profRepo.add(prof);
-        courseRepo.add(oop);
+        studentRepo.add(s3);
+        studentRepo.add(s4);
 
-        System.out.println("\n--- All Students in Repo ---");
+        courseRepo.add(c1);
+        courseRepo.add(c2);
+        courseRepo.add(c3);
+
+        System.out.println("\n--- Students (Unsorted) ---");
         studentRepo.getAll().forEach(System.out::println);
 
-        System.out.println("\n--- Finding Student by ID ---");
-        String idToFind = s1.getId();
-        LOGGER.info("Searching for student with ID: " + idToFind);
+        System.out.println("\n--- Students (Sorted by Last Name - Natural) ---");
+        studentRepo.getSortedByLastName().forEach(System.out::println);
 
-        Optional<Student> foundStudent = studentRepo.findByIdentity(idToFind);
-        if (foundStudent.isPresent()) {
-            System.out.println("Found: " + foundStudent.get());
-        } else {
-            System.out.println("Student not found.");
-        }
+        System.out.println("\n--- Students (Sorted by First Name) ---");
+        studentRepo.getSortedByFirstName().forEach(System.out::println);
 
-        studentRepo.findByIdentity("non-existent-id");
+        System.out.println("\n--- Courses (Unsorted) ---");
+        courseRepo.getAll().forEach(System.out::println);
 
-        System.out.println("\n--- Attempting to add duplicate student ---");
-        boolean addResult = studentRepo.add(s1);
-        System.out.println("Result of adding duplicate: " + addResult);
-        System.out.println("Total students after attempt: " + studentRepo.getAll().size());
+        System.out.println("\n--- Courses (Sorted by Title - Natural) ---");
+        courseRepo.getSortedByTitle().forEach(System.out::println);
 
-        System.out.println("\n--- Working with Enrollments ---");
-        Enrollment en1 = s1.enroll(oop);
-        enrollmentRepo.add(en1);
+        System.out.println("\n--- Courses (Sorted by Credits) ---");
+        courseRepo.getSortedByCredits().forEach(System.out::println);
 
-        Enrollment en2_duplicate = ModelFactory.createEnrollment(s1, oop);
-        boolean enrollResult = enrollmentRepo.add(en2_duplicate);
+        System.out.println("\n--- Courses (Sorted by Duration) ---");
+        courseRepo.getSortedByDuration().forEach(System.out::println);
 
-        System.out.println("Result of adding duplicate enrollment: " + enrollResult);
-        System.out.println("Total enrollments: " + enrollmentRepo.getAll().size());
-
-        System.out.println("\n--- Deleting item ---");
-        studentRepo.delete(s1);
-        System.out.println("Total students after delete: " + studentRepo.getAll().size());
+        System.out.println("\n--- Students (Sorted by ID DESC) ---");
+        studentRepo.sortByIdentity("DESC").forEach(System.out::println);
 
         LOGGER.info("Application shutting down.");
     }
