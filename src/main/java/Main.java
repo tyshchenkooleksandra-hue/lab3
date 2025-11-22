@@ -1,53 +1,70 @@
-import com.fasterxml.jackson.core.type.TypeReference;
+import ua.exception.InvalidDataException;
 import ua.model.Course;
 import ua.model.Student;
 import ua.model.enums.ExamType;
 import ua.repository.CourseRepository;
 import ua.repository.StudentRepository;
-import ua.service.FileService;
-import ua.util.ConfigManager;
-import ua.util.ModelFactory;
 
-import java.util.List;
+import java.util.logging.ConsoleHandler;
+import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 public class Main {
     private static final Logger LOGGER = Logger.getLogger("ua.Main");
 
-    public static void main(String[] args) {
-        System.setProperty("java.util.logging.SimpleFormatter.format", "[%1$tF %1$tT] %5$s %n");
-        LOGGER.info("--- Start ---");
+    static {
+        Logger rootLogger = Logger.getLogger("ua");
+        rootLogger.setLevel(Level.INFO);
+        ConsoleHandler handler = new ConsoleHandler();
+        handler.setFormatter(new SimpleFormatter());
+        handler.setLevel(Level.ALL);
+        rootLogger.addHandler(handler);
+        rootLogger.setUseParentHandlers(false);
+    }
 
-        String jsonPath = ConfigManager.get("data.students.json");
-        String yamlPath = ConfigManager.get("data.courses.yaml");
-        int count = ConfigManager.getInt("test.data.count");
+    public static void main(String[] args) {
+        LOGGER.info("--- STARTING VALIDATION DEMO ---");
 
         StudentRepository studentRepo = new StudentRepository();
         CourseRepository courseRepo = new CourseRepository();
-        FileService<Student> studentFs = new FileService<>();
-        FileService<Course> courseFs = new FileService<>();
 
-        for (int i = 0; i < count; i++) {
-            studentRepo.add(ModelFactory.createStudent("Student" + i, "Last" + i));
-            courseRepo.add(ModelFactory.createCourse("Course" + i, 5, 30 + i, ExamType.FINAL));
-        }
-
+        System.out.println("\n>>> SCENARIO 1: Creating invalid student (Accumulated Errors)");
         try {
-            studentFs.save(studentRepo.getAll(), jsonPath);
-            courseFs.save(courseRepo.getAll(), yamlPath);
-
-            List<Student> loadedStudents = studentFs.load(jsonPath, new TypeReference<>() {});
-            List<Course> loadedCourses = courseFs.load(yamlPath, new TypeReference<>() {});
-
-            System.out.println("Loaded Students: " + loadedStudents.size());
-            System.out.println("Loaded Courses: " + loadedCourses.size());
-
-            if (!loadedStudents.isEmpty()) System.out.println("Sample: " + loadedStudents.getFirst());
-
-        } catch (Exception e) {
-            LOGGER.severe("Error: " + e.getMessage());
+            Student badStudent = new Student("", null);
+        } catch (InvalidDataException e) {
+            System.err.println("CAUGHT EXCEPTION: " + e.getMessage());
         }
 
-        LOGGER.info("--- End ---");
+        System.out.println("\n>>> SCENARIO 2: Setter Validation");
+        try {
+            Student goodStudent = new Student("Ivan", "Valid");
+            studentRepo.add(goodStudent);
+            System.out.println("Student created: " + goodStudent);
+
+            System.out.println("Attempting to set empty name...");
+            goodStudent.setFirstName("");
+
+        } catch (InvalidDataException e) {
+            System.err.println("CAUGHT EXCEPTION IN SETTER: " + e.getMessage());
+        }
+
+        System.out.println("\n>>> SCENARIO 3: Creating invalid Course");
+        try {
+            Course badCourse = new Course(null, -10, 0, ExamType.FINAL);
+        } catch (InvalidDataException e) {
+            System.err.println("CAUGHT EXCEPTION: " + e.getMessage());
+        }
+
+        System.out.println("\n>>> SCENARIO 4: Happy Path");
+        try {
+            Course validCourse = new Course("Java Advanced", 5, 40, ExamType.FINAL);
+            courseRepo.add(validCourse);
+            System.out.println("Successfully added: " + validCourse);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        LOGGER.info("--- DEMO FINISHED ---");
     }
 }
