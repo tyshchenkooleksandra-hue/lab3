@@ -1,0 +1,26 @@
+---
+- id: "d457b200-cb16-48d3-a41d-633500fb8f95"
+  title: "Course3"
+  credits: 5
+  duration: 33
+  examType: "FINAL"
+- id: "0b6e0bae-ae8f-4420-9cb6-986ed7803bfd"
+  title: "Course4"
+  credits: 5
+  duration: 34
+  examType: "FINAL"
+- id: "5feb0b81-8047-4c7b-8cd7-409b33fd0d0f"
+  title: "Course2"
+  credits: 5
+  duration: 32
+  examType: "FINAL"
+- id: "1ffb2b27-e019-476f-bb2a-672139d5404a"
+  title: "Course1"
+  credits: 5
+  duration: 31
+  examType: "FINAL"
+- id: "7ac1b930-8910-41b3-a3a6-a9f51e99a78e"
+  title: "Course0"
+  credits: 5
+  duration: 30
+  examType: "FINAL"
