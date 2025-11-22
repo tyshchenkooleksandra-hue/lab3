@@ -3,9 +3,9 @@ package ua.repository;
 import ua.model.BaseEntity;
 import ua.model.Course;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 public class CourseRepository extends GenericRepository<Course> {
 
@@ -15,19 +15,32 @@ public class CourseRepository extends GenericRepository<Course> {
         super(BaseEntity::getId);
     }
 
-    public List<Course> getSortedByTitle() {
-        LOGGER.info("Sorting courses by title (natural order)");
-        return getSorted(Comparator.naturalOrder());
+    public List<Course> findByCreditsRange(int min, int max) {
+        LOGGER.info("Searching courses credits " + min + "-" + max);
+        return getAll().stream()
+                .filter(c -> c.getCredits() >= min && c.getCredits() <= max)
+                .collect(Collectors.toList());
     }
 
-    public List<Course> getSortedByCredits() {
-        LOGGER.info("Sorting courses by credits");
-        return getSorted(Course.BY_CREDITS);
+    public List<String> getAllTitles() {
+        return getAll().stream()
+                .map(Course::getTitle)
+                .collect(Collectors.toList());
     }
 
-    public List<Course> getSortedByDuration() {
-        LOGGER.info("Sorting courses by duration (method reference)");
-        Comparator<Course> byDuration = Comparator.comparing(Course::getDuration);
-        return getSorted(byDuration);
+    public int getTotalDuration() {
+        LOGGER.info("Calculating total duration (reduce)");
+        return getAll().stream()
+                .map(Course::getDuration)
+                .reduce(0, Integer::sum);
+    }
+
+    public long countHeavySearch(int minDuration) {
+        return getAll().parallelStream()
+                .filter(c -> {
+                    try { Thread.sleep(1); } catch (InterruptedException e) { }
+                    return c.getDuration() > minDuration;
+                })
+                .count();
     }
 }

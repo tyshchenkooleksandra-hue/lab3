@@ -1,12 +1,14 @@
 package ua.repository;
 
 import ua.model.BaseEntity;
-import ua.model.Person;
+import ua.model.Course;
+import ua.model.Enrollment;
 import ua.model.Student;
 
-import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 public class StudentRepository extends GenericRepository<Student> {
 
@@ -16,13 +18,18 @@ public class StudentRepository extends GenericRepository<Student> {
         super(BaseEntity::getId);
     }
 
-    public List<Student> getSortedByLastName() {
-        LOGGER.info("Sorting students by last name (natural order)");
-        return getSorted(Comparator.naturalOrder());
+    public List<Student> findByNameContains(String part) {
+        LOGGER.info("Searching students by name part: " + part);
+        return getAll().stream()
+                .filter(s -> s.getFirstName().contains(part) || s.getLastName().contains(part))
+                .collect(Collectors.toList());
     }
 
-    public List<Student> getSortedByFirstName() {
-        LOGGER.info("Sorting students by first name");
-        return getSorted(Person.BY_FIRST_NAME);
+    public Set<Course> getAllEnrolledCourses() {
+        LOGGER.info("Getting all unique enrolled courses (flatMap)");
+        return getAll().stream()
+                .flatMap(student -> student.getEnrollments().stream())
+                .map(Enrollment::getCourse)
+                .collect(Collectors.toSet());
     }
 }
