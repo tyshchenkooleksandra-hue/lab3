@@ -1,94 +1,94 @@
-import com.fasterxml.jackson.core.type.TypeReference;
-import ua.model.Course;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.PropertyAccessor;
 import ua.model.Student;
-import ua.model.enums.ExamType;
-import ua.repository.CourseRepository;
-import ua.repository.StudentRepository;
-import ua.service.AsyncService;
-import ua.service.FileService;
-import ua.util.ConfigManager;
-import ua.util.ModelFactory;
 
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.logging.ConsoleHandler;
-import java.util.logging.Level;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.util.logging.Logger;
-import java.util.logging.SimpleFormatter;
 
 public class Main {
-    private static final Logger LOGGER = Logger.getLogger("ua.Main");
-
-    static {
-        System.setProperty("java.util.logging.SimpleFormatter.format", "[%1$tF %1$tT] [%4$-7s] %5$s %n");
-        Logger rootLogger = Logger.getLogger("ua");
-        rootLogger.setLevel(Level.INFO);
-        ConsoleHandler handler = new ConsoleHandler();
-        handler.setLevel(Level.ALL);
-        handler.setFormatter(new SimpleFormatter());
-        rootLogger.addHandler(handler);
-        rootLogger.setUseParentHandlers(false);
-    }
+    private static final Logger LOGGER = Logger.getLogger("ua.Client");
+    private static final String BASE_URL = "http://localhost:8080/api/students";
+    private static final HttpClient client = HttpClient.newHttpClient();
 
     public static void main(String[] args) {
-        LOGGER.info("--- Lab 9: Concurrency Demo ---");
+        LOGGER.info("--- STARTING HTTP CLIENT ---");
+        LOGGER.info("Target URL: " + BASE_URL);
 
-        String jsonPath = ConfigManager.get("data.students.json");
-        String yamlPath = ConfigManager.get("data.courses.yaml");
-        int dataCount = 2000;
+        try {
+            sendGetRequest(BASE_URL);
 
-        StudentRepository tempStudentRepo = new StudentRepository();
-        CourseRepository tempCourseRepo = new CourseRepository();
-        FileService<Student> studentFileService = new FileService<>();
-        FileService<Course> courseFileService = new FileService<>();
+            String newStudentJson = """
+                {
+                    "firstName": "Rest",
+                    "lastName": "User"
+                }
+                """;
+            String createdId = sendPostRequest(BASE_URL, newStudentJson);
 
-        LOGGER.info("Generating " + dataCount + " items...");
-        for (int i = 0; i < dataCount; i++) {
-            tempStudentRepo.add(ModelFactory.createStudent("Student" + i, "Last" + i));
-            tempCourseRepo.add(ModelFactory.createCourse("Course" + i, 5, (i % 100) + 1, ExamType.FINAL));
+            if (createdId != null) {
+                sendGetRequest(BASE_URL + "/" + createdId);
+
+                String updateJson = """
+                {
+                    "firstName": "Rest_Updated",
+                    "lastName": "User_Updated"
+                }
+                """;
+                sendPutRequest(BASE_URL + "/" + createdId, updateJson);
+
+                sendDeleteRequest(BASE_URL + "/" + createdId);
+            }
+
+        } catch (Exception e) {
+            LOGGER.severe("Client Error: " + e.getMessage());
+            System.out.println("NOTE: Ensure Tomcat is running correctly.");
         }
+    }
 
-        studentFileService.save(tempStudentRepo.getAll(), jsonPath);
-        courseFileService.save(tempCourseRepo.getAll(), yamlPath);
+    private static void sendGetRequest(String url) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder().uri(URI.create(url)).GET().build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        System.out.println("GET " + url + " [" + response.statusCode() + "]: " + response.body());
+    }
 
-        LOGGER.info("--- Parallel Loading from Files ---");
-        long loadStart = System.currentTimeMillis();
+    private static String sendPostRequest(String url, String json) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json))
+                .build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        System.out.println("POST " + url + " [" + response.statusCode() + "]: " + response.body());
 
-        StudentRepository studentRepo = new StudentRepository();
-        CourseRepository courseRepo = new CourseRepository();
+        if (response.statusCode() == 201) {
+            ObjectMapper mapper = new ObjectMapper();
+            mapper.setVisibility(PropertyAccessor.FIELD, JsonAutoDetect.Visibility.ANY);
+            mapper.setVisibility(PropertyAccessor.GETTER, JsonAutoDetect.Visibility.NONE);
+            mapper.setVisibility(PropertyAccessor.SETTER, JsonAutoDetect.Visibility.NONE);
 
-        CompletableFuture<Void> studentsFuture = CompletableFuture.runAsync(() -> {
-            LOGGER.info("Loading students in thread: " + Thread.currentThread().getName());
-            List<Student> loaded = studentFileService.load(jsonPath, new TypeReference<>() {});
-            loaded.forEach(studentRepo::add);
-        });
+            Student s = mapper.readValue(response.body(), Student.class);
+            return s.getId();
+        }
+        return null;
+    }
 
-        CompletableFuture<Void> coursesFuture = CompletableFuture.runAsync(() -> {
-            LOGGER.info("Loading courses in thread: " + Thread.currentThread().getName());
-            List<Course> loaded = courseFileService.load(yamlPath, new TypeReference<>() {});
-            loaded.forEach(courseRepo::add);
-        });
+    private static void sendPutRequest(String url, String json) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(json))
+                .build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        System.out.println("PUT " + url + " [" + response.statusCode() + "]: " + response.body());
+    }
 
-        CompletableFuture.allOf(studentsFuture, coursesFuture).join();
-
-        long loadEnd = System.currentTimeMillis();
-        LOGGER.info("Parallel load finished in " + (loadEnd - loadStart) + "ms");
-        LOGGER.info("Students loaded: " + studentRepo.getAll().size());
-        LOGGER.info("Courses loaded: " + courseRepo.getAll().size());
-
-        LOGGER.info("--- Async Processing Benchmarks ---");
-        AsyncService asyncService = new AsyncService();
-        List<Course> allCourses = courseRepo.getAll();
-        int filterDuration = 50;
-
-        asyncService.processWithParallelStream(allCourses, filterDuration);
-
-        asyncService.processWithExecutorService(allCourses, filterDuration);
-
-        CompletableFuture<List<Course>> cfResult = asyncService.processWithCompletableFuture(allCourses, filterDuration);
-        cfResult.join();
-
-        asyncService.shutdown();
-        LOGGER.info("--- Main Finished ---");
+    private static void sendDeleteRequest(String url) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder().uri(URI.create(url)).DELETE().build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        System.out.println("DELETE " + url + " [" + response.statusCode() + "]");
     }
 }
