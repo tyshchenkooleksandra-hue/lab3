@@ -4,63 +4,55 @@ import ua.model.Student;
 import ua.model.enums.ExamType;
 import ua.repository.CourseRepository;
 import ua.repository.StudentRepository;
+import ua.util.ValidatorUtil;
 
-import java.util.logging.ConsoleHandler;
-import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.logging.SimpleFormatter;
 
 public class Main {
     private static final Logger LOGGER = Logger.getLogger("ua.Main");
 
     static {
-        Logger rootLogger = Logger.getLogger("ua");
-        rootLogger.setLevel(Level.INFO);
-        ConsoleHandler handler = new ConsoleHandler();
-        handler.setFormatter(new SimpleFormatter());
-        handler.setLevel(Level.ALL);
-        rootLogger.addHandler(handler);
-        rootLogger.setUseParentHandlers(false);
+        System.setProperty("java.util.logging.SimpleFormatter.format", "[%1$tF %1$tT] %5$s %n");
     }
 
     public static void main(String[] args) {
-        LOGGER.info("--- STARTING VALIDATION DEMO ---");
+        LOGGER.info("--- STARTING BEAN VALIDATION DEMO ---");
 
         StudentRepository studentRepo = new StudentRepository();
         CourseRepository courseRepo = new CourseRepository();
 
-        System.out.println("\n>>> SCENARIO 1: Creating invalid student (Accumulated Errors)");
+        // 1. Спроба створити невалідного студента
+        System.out.println("\n>>> SCENARIO 1: Invalid Student (Bean Validation)");
         try {
-            Student badStudent = new Student("", null);
+            new Student("", "");
         } catch (InvalidDataException e) {
             System.err.println("CAUGHT EXCEPTION: " + e.getMessage());
         }
 
-        System.out.println("\n>>> SCENARIO 2: Setter Validation");
+        // 2. Валідація через сеттери
+        System.out.println("\n>>> SCENARIO 2: Validating modified object");
         try {
-            Student goodStudent = new Student("Ivan", "Valid");
-            studentRepo.add(goodStudent);
-            System.out.println("Student created: " + goodStudent);
-
-            System.out.println("Attempting to set empty name...");
-            goodStudent.setFirstName("");
+            Student s = new Student("Valid", "Name");
+            s.setFirstName("");
+            ValidatorUtil.validate(s);
 
         } catch (InvalidDataException e) {
-            System.err.println("CAUGHT EXCEPTION IN SETTER: " + e.getMessage());
+            System.err.println("CAUGHT EXCEPTION ON VALIDATE: " + e.getMessage());
         }
 
-        System.out.println("\n>>> SCENARIO 3: Creating invalid Course");
+        System.out.println("\n>>> SCENARIO 3: Invalid Course");
         try {
-            Course badCourse = new Course(null, -10, 0, ExamType.FINAL);
+            new Course(null, -5, 10, ExamType.FINAL);
         } catch (InvalidDataException e) {
             System.err.println("CAUGHT EXCEPTION: " + e.getMessage());
         }
 
+        // 4. Успішне створення
         System.out.println("\n>>> SCENARIO 4: Happy Path");
         try {
-            Course validCourse = new Course("Java Advanced", 5, 40, ExamType.FINAL);
-            courseRepo.add(validCourse);
-            System.out.println("Successfully added: " + validCourse);
+            Course c = new Course("Java Enterprise", 5, 40, ExamType.FINAL);
+            courseRepo.add(c);
+            System.out.println("Success: " + c);
         } catch (Exception e) {
             e.printStackTrace();
         }

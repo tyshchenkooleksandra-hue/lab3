@@ -1,21 +1,18 @@
 package ua.model;
 
-import ua.util.ValidationHelper;
-
-import java.util.Comparator;
+import jakarta.validation.constraints.NotBlank;
 import java.util.Objects;
 
 public abstract class Person extends BaseEntity implements Comparable<Person> {
-    protected String firstName;
-    protected String lastName;
 
-    public static final Comparator<Person> BY_FIRST_NAME = Comparator.comparing(Person::getFirstName);
+    @NotBlank(message = "First name cannot be empty")
+    protected String firstName;
+
+    @NotBlank(message = "Last name cannot be empty")
+    protected String lastName;
 
     public Person(String firstName, String lastName) {
         super();
-        ValidationHelper.requireNonBlank(firstName, "First name");
-        ValidationHelper.requireNonBlank(lastName, "Last name");
-
         this.firstName = firstName;
         this.lastName = lastName;
     }
@@ -25,7 +22,6 @@ public abstract class Person extends BaseEntity implements Comparable<Person> {
     }
 
     public void setFirstName(String firstName) {
-        ValidationHelper.requireNonBlank(firstName, "First name");
         this.firstName = firstName;
     }
 
@@ -34,7 +30,6 @@ public abstract class Person extends BaseEntity implements Comparable<Person> {
     }
 
     public void setLastName(String lastName) {
-        ValidationHelper.requireNonBlank(lastName, "Last name");
         this.lastName = lastName;
     }
 
@@ -46,8 +41,7 @@ public abstract class Person extends BaseEntity implements Comparable<Person> {
     @Override
     public boolean equals(Object other) {
         if (this == other) return true;
-        if (!(other instanceof Person)) return false;
-        Person p = (Person) other;
+        if (!(other instanceof Person p)) return false;
         return Objects.equals(firstName, p.firstName)
                 && Objects.equals(lastName, p.lastName);
     }
