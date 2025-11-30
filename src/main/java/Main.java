@@ -1,62 +1,94 @@
-import ua.exception.InvalidDataException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import ua.model.Course;
 import ua.model.Student;
 import ua.model.enums.ExamType;
 import ua.repository.CourseRepository;
 import ua.repository.StudentRepository;
-import ua.util.ValidatorUtil;
+import ua.service.AsyncService;
+import ua.service.FileService;
+import ua.util.ConfigManager;
+import ua.util.ModelFactory;
 
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.logging.ConsoleHandler;
+import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.logging.SimpleFormatter;
 
 public class Main {
     private static final Logger LOGGER = Logger.getLogger("ua.Main");
 
     static {
-        System.setProperty("java.util.logging.SimpleFormatter.format", "[%1$tF %1$tT] %5$s %n");
+        System.setProperty("java.util.logging.SimpleFormatter.format", "[%1$tF %1$tT] [%4$-7s] %5$s %n");
+        Logger rootLogger = Logger.getLogger("ua");
+        rootLogger.setLevel(Level.INFO);
+        ConsoleHandler handler = new ConsoleHandler();
+        handler.setLevel(Level.ALL);
+        handler.setFormatter(new SimpleFormatter());
+        rootLogger.addHandler(handler);
+        rootLogger.setUseParentHandlers(false);
     }
 
     public static void main(String[] args) {
-        LOGGER.info("--- STARTING BEAN VALIDATION DEMO ---");
+        LOGGER.info("--- Lab 9: Concurrency Demo ---");
+
+        String jsonPath = ConfigManager.get("data.students.json");
+        String yamlPath = ConfigManager.get("data.courses.yaml");
+        int dataCount = 2000;
+
+        StudentRepository tempStudentRepo = new StudentRepository();
+        CourseRepository tempCourseRepo = new CourseRepository();
+        FileService<Student> studentFileService = new FileService<>();
+        FileService<Course> courseFileService = new FileService<>();
+
+        LOGGER.info("Generating " + dataCount + " items...");
+        for (int i = 0; i < dataCount; i++) {
+            tempStudentRepo.add(ModelFactory.createStudent("Student" + i, "Last" + i));
+            tempCourseRepo.add(ModelFactory.createCourse("Course" + i, 5, (i % 100) + 1, ExamType.FINAL));
+        }
+
+        studentFileService.save(tempStudentRepo.getAll(), jsonPath);
+        courseFileService.save(tempCourseRepo.getAll(), yamlPath);
+
+        LOGGER.info("--- Parallel Loading from Files ---");
+        long loadStart = System.currentTimeMillis();
 
         StudentRepository studentRepo = new StudentRepository();
         CourseRepository courseRepo = new CourseRepository();
 
-        // 1. Спроба створити невалідного студента
-        System.out.println("\n>>> SCENARIO 1: Invalid Student (Bean Validation)");
-        try {
-            new Student("", "");
-        } catch (InvalidDataException e) {
-            System.err.println("CAUGHT EXCEPTION: " + e.getMessage());
-        }
+        CompletableFuture<Void> studentsFuture = CompletableFuture.runAsync(() -> {
+            LOGGER.info("Loading students in thread: " + Thread.currentThread().getName());
+            List<Student> loaded = studentFileService.load(jsonPath, new TypeReference<>() {});
+            loaded.forEach(studentRepo::add);
+        });
 
-        // 2. Валідація через сеттери
-        System.out.println("\n>>> SCENARIO 2: Validating modified object");
-        try {
-            Student s = new Student("Valid", "Name");
-            s.setFirstName("");
-            ValidatorUtil.validate(s);
+        CompletableFuture<Void> coursesFuture = CompletableFuture.runAsync(() -> {
+            LOGGER.info("Loading courses in thread: " + Thread.currentThread().getName());
+            List<Course> loaded = courseFileService.load(yamlPath, new TypeReference<>() {});
+            loaded.forEach(courseRepo::add);
+        });
 
-        } catch (InvalidDataException e) {
-            System.err.println("CAUGHT EXCEPTION ON VALIDATE: " + e.getMessage());
-        }
+        CompletableFuture.allOf(studentsFuture, coursesFuture).join();
 
-        System.out.println("\n>>> SCENARIO 3: Invalid Course");
-        try {
-            new Course(null, -5, 10, ExamType.FINAL);
-        } catch (InvalidDataException e) {
-            System.err.println("CAUGHT EXCEPTION: " + e.getMessage());
-        }
+        long loadEnd = System.currentTimeMillis();
+        LOGGER.info("Parallel load finished in " + (loadEnd - loadStart) + "ms");
+        LOGGER.info("Students loaded: " + studentRepo.getAll().size());
+        LOGGER.info("Courses loaded: " + courseRepo.getAll().size());
 
-        // 4. Успішне створення
-        System.out.println("\n>>> SCENARIO 4: Happy Path");
-        try {
-            Course c = new Course("Java Enterprise", 5, 40, ExamType.FINAL);
-            courseRepo.add(c);
-            System.out.println("Success: " + c);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+        LOGGER.info("--- Async Processing Benchmarks ---");
+        AsyncService asyncService = new AsyncService();
+        List<Course> allCourses = courseRepo.getAll();
+        int filterDuration = 50;
 
-        LOGGER.info("--- DEMO FINISHED ---");
+        asyncService.processWithParallelStream(allCourses, filterDuration);
+
+        asyncService.processWithExecutorService(allCourses, filterDuration);
+
+        CompletableFuture<List<Course>> cfResult = asyncService.processWithCompletableFuture(allCourses, filterDuration);
+        cfResult.join();
+
+        asyncService.shutdown();
+        LOGGER.info("--- Main Finished ---");
     }
 }

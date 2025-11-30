@@ -1,5 +1,6 @@
 package ua.model;
 
+import com.fasterxml.jackson.annotation.JsonAutoDetect; // Імпорт
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import ua.exception.InvalidDataException;
 import ua.util.ValidatorUtil;
@@ -7,6 +8,7 @@ import ua.util.ValidatorUtil;
 import java.util.ArrayList;
 import java.util.List;
 
+@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY, setterVisibility = JsonAutoDetect.Visibility.NONE)
 public class Student extends Person {
 
     @JsonIgnore
@@ -18,7 +20,18 @@ public class Student extends Person {
 
     public Student(String firstName, String lastName) {
         super(firstName, lastName);
-        // Валідація викликається явно після створення
+        ValidatorUtil.validate(this);
+    }
+
+    @Override
+    public void setFirstName(String firstName) {
+        this.firstName = firstName;
+        ValidatorUtil.validate(this);
+    }
+
+    @Override
+    public void setLastName(String lastName) {
+        this.lastName = lastName;
         ValidatorUtil.validate(this);
     }
 

@@ -1,5 +1,6 @@
 package ua.model;
 
+import com.fasterxml.jackson.annotation.JsonAutoDetect; // Імпорт
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -10,6 +11,8 @@ import ua.util.ValidatorUtil;
 import java.util.ArrayList;
 import java.util.List;
 
+// Ця анотація каже Jackson-у: "Дивись на поля напряму, ігноруй сеттери"
+@JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY, setterVisibility = JsonAutoDetect.Visibility.NONE)
 public class Course extends BaseEntity implements Comparable<Course> {
 
     @NotBlank(message = "Title cannot be empty")
@@ -42,16 +45,32 @@ public class Course extends BaseEntity implements Comparable<Course> {
     }
 
     public String getTitle() { return title; }
-    public void setTitle(String title) { this.title = title; }
+
+    public void setTitle(String title) {
+        this.title = title;
+        ValidatorUtil.validate(this);
+    }
 
     public int getCredits() { return credits; }
-    public void setCredits(int credits) { this.credits = credits; }
+
+    public void setCredits(int credits) {
+        this.credits = credits;
+        ValidatorUtil.validate(this);
+    }
 
     public int getDuration() { return duration; }
-    public void setDuration(int duration) { this.duration = duration; }
+
+    public void setDuration(int duration) {
+        this.duration = duration;
+        ValidatorUtil.validate(this);
+    }
 
     public ExamType getExamType() { return examType; }
-    public void setExamType(ExamType examType) { this.examType = examType; }
+
+    public void setExamType(ExamType examType) {
+        this.examType = examType;
+        ValidatorUtil.validate(this);
+    }
 
     public void addEnrollment(Enrollment enrollment) { enrollments.add(enrollment); }
     public void assignProfessor(Professor professor) { this.professor = professor; }

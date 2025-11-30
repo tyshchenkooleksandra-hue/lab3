@@ -1,5 +1,7 @@
 package ua.service;
 
+import com.fasterxml.jackson.annotation.JsonAutoDetect; // Імпорт
+import com.fasterxml.jackson.annotation.PropertyAccessor; // Імпорт
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -19,12 +21,26 @@ public class FileService<T> {
     private final ObjectMapper yamlMapper;
 
     public FileService() {
+        // --- Налаштування JSON ---
         this.jsonMapper = new ObjectMapper();
         this.jsonMapper.registerModule(new JavaTimeModule());
         this.jsonMapper.enable(SerializationFeature.INDENT_OUTPUT);
 
+        // ГОЛОВНА ЗМІНА: Глобально ігноруємо сеттери/гетери, читаємо тільки поля
+        this.jsonMapper.setVisibility(PropertyAccessor.FIELD, JsonAutoDetect.Visibility.ANY);
+        this.jsonMapper.setVisibility(PropertyAccessor.GETTER, JsonAutoDetect.Visibility.NONE);
+        this.jsonMapper.setVisibility(PropertyAccessor.SETTER, JsonAutoDetect.Visibility.NONE);
+        this.jsonMapper.setVisibility(PropertyAccessor.IS_GETTER, JsonAutoDetect.Visibility.NONE);
+
+        // --- Налаштування YAML ---
         this.yamlMapper = new ObjectMapper(new YAMLFactory());
         this.yamlMapper.registerModule(new JavaTimeModule());
+
+        // Те саме для YAML
+        this.yamlMapper.setVisibility(PropertyAccessor.FIELD, JsonAutoDetect.Visibility.ANY);
+        this.yamlMapper.setVisibility(PropertyAccessor.GETTER, JsonAutoDetect.Visibility.NONE);
+        this.yamlMapper.setVisibility(PropertyAccessor.SETTER, JsonAutoDetect.Visibility.NONE);
+        this.yamlMapper.setVisibility(PropertyAccessor.IS_GETTER, JsonAutoDetect.Visibility.NONE);
     }
 
     public void save(List<T> data, String filePath) {
